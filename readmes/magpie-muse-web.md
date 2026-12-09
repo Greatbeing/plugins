@@ -22,7 +22,7 @@ muse.ai 没有公开 API。这个插件自带一个本机引擎，用一个无�
 ## 环境要求
 
 - [Magpie](https://github.com/yetone/magpie)，在 0.1.1223 上验证过。
-- 本机装有 Chrome、Edge、Chromium 或 Brave 中的任意一个。登录窗口只用这几种，不会调用系统默认浏览器，也不会复用你日常浏览器里已有的登录状态。Firefox 不能当登录窗口：引擎靠 Chrome DevTools Protocol 操作页面，Firefox 已不再提供。不用另装 Node 或 Python，引擎用 Magpie 自带的 Bun 运行。
+- 本机装有 Chrome、Edge、Chromium 或 Brave 中的任意一个。登录窗口只用这几种，不会调用系统默认浏览器，也不会复用你日常浏览器里已有的登录状态；装了多个时，登录前会让你选一个。Firefox 不能当登录窗口：引擎靠 Chrome DevTools Protocol 操作页面，Firefox 已不再提供。不用另装 Node 或 Python，引擎用 Magpie 自带的 Bun 运行。
 - 能访问 muse.ai 的网络。需要代理时见[设置](#设置)。
 
 ## 安装
@@ -93,21 +93,24 @@ magpie provider test muse-web          # 发一条真实的小请求，检查整
 
 ## Connector 版
 
-如果引擎需要单独运行（服务器、多 Magpie 实例、或社区市场收录的版本），用 [`connector/`](connector/README.md)：
+如果引擎要和 Magpie 分开运行（在社区市场装 connector 版，或想自己管理引擎进程），用 [`connector/`](connector/README.md)：
 
 ```sh
+npm i -g magpie-muse-web@0.7.4     # 引擎，固定版本；connector 另装
+muse-web-engine                    # 启动引擎，默认监听 127.0.0.1:18611
 magpie plugin add magpie-muse-web-connector
 export MUSE_WEB_ENGINE=http://127.0.0.1:18611
 export MUSE_WEB_ENGINE_KEY="$(cat "$HOME/Library/Application Support/muse-web/engine.key")"
 magpie plugin login muse-web
 ```
 
-Connector 不启动浏览器、不读 cookie、不 spawn 进程，只连接你自己运行的 `node engine/main.mjs`。
+Connector 不启动浏览器、不读 cookie、不 spawn 进程，只经本机回环连接你自己运行的 `muse-web-engine`。
+引擎不在本机时必须用 `https://`：明文 HTTP 只允许回环，key 和账号句柄不会明文过网。
 和完整版使用同一个 provider id `muse-web`，**不要同时安装**。
 
 ## 登录
 
-- **muse.ai（浏览器登录）**：会开两个窗口。系统默认浏览器里打开的是本机进度页（`http://127.0.0.1:<端口>/login/…`），只显示进度、每 2 秒刷新，那里不能登录。真正的登录在引擎另外打开的 Chrome、Edge、Chromium 或 Brave 窗口里，打开的是 muse.ai。请在那个窗口里照常登录，什么都不用复制。
+- **muse.ai（浏览器登录）**：会开两个窗口。系统默认浏览器里打开的是本机进度页（`http://127.0.0.1:<端口>/login/…`），只显示进度、每 2 秒刷新，那里不能登录。真正的登录在引擎另外打开的 Chrome、Edge、Chromium 或 Brave 窗口里（装了多个时，登录前会先让你选一个），打开的是 muse.ai。请在那个窗口里照常登录，什么都不用复制。
   登录后引擎向 muse.ai 确认会话，关掉登录窗口，再发一条很短的测试消息：
   账号真的能回答，才算登录成功。账号额度已用完的也算成功，只是暂时用不了。
   账号默认以登录时间命名，例如「muse.ai 2026-10-13 14:03 登录」。
@@ -133,6 +136,8 @@ Magpie 里只存引擎账号 ID，cookie 留在引擎的数据目录里，文件
 
 目录里有 `accounts.json`（账号和 cookie）、`engine.key`（Magpie 访问引擎用的密钥）、
 `engine.log`（请求日志，超过 5 MB 轮转）和浏览器配置。日志不记录对话内容和 cookie。
+macOS 上还有 `apps/`：引擎专用的浏览器副本，用来和日常 Chrome 分开（见排查表），
+用 APFS 克隆，不占额外磁盘；浏览器更新后旧副本会在一个月内自动清掉。
 
 Magpie 在会话到期前 10 分钟自动续期；续不上时额度卡片显示「已过期」，重新登录即可。
 
@@ -208,13 +213,13 @@ muse.ai 没有公开上下文上限。按 128K 声明，是为了让客户端在
 |---|---|---|
 | `MUSE_WEB_PROXY` | 代理地址，或 `direct` 表示直连 | 依次用 `https_proxy` 等环境变量、系统代理，都没有就直连 |
 | `MUSE_WEB_BROWSER` | `headless`、`hidden`（窗口放到屏幕外）或 `show` | `headless` |
-| `MUSE_WEB_CHROME` | 登录和对话用的浏览器路径，必须是 Chromium 系；`firefox.exe` 不行 | 自动查找 Chrome、Edge、Chromium、Brave |
+| `MUSE_WEB_CHROME` | 登录和对话默认用的浏览器路径，必须是 Chromium 系；`firefox.exe` 不行。登录时选的浏览器只覆盖那一次登录窗口 | 自动查找 Chrome、Edge、Chromium、Brave |
 | `MUSE_WEB_IDLE_MIN` | 闲置多少分钟后关浏览器 | `60` |
 | `MUSE_WEB_PREWARM` | 设为 `0` 时不预热 | 预热 |
 | `MUSE_WEB_VERIFY_LOGIN` | 设为 `0` 时登录后不发测试消息 | 发送 |
 | `MUSE_WEB_ENGINE_PORT` | 引擎端口 | `18611` |
 | `MUSE_WEB_HOME` | 数据目录 | 见上表 |
-| `MUSE_WEB_ENGINE` | 改用自己运行的引擎地址，插件不再自己启动引擎 | 插件自带 |
+| `MUSE_WEB_ENGINE` | 改用自己运行的引擎地址，插件不再自己启动引擎；非回环地址必须 `https://` | 插件自带 |
 | `MUSE_WEB_ENGINE_KEY` | 外部引擎的 `engine.key`；配合 `MUSE_WEB_ENGINE` 使用 | 读数据目录的 `engine.key` |
 | `MUSE_WEB_SITE` | 改用别的 muse.ai 兼容站点（测试/镜像） | `https://muse.ai` |
 
@@ -233,6 +238,7 @@ muse.ai 没有公开上下文上限。按 128K 声明，是为了让客户端在
 | 登录失败：「已登录，但账号没有回答测试消息」 | 会话拿到了但对话不通，常见于虚拟机还在预热，稍后重新登录 |
 | Agent 说它看不到你的文件，或让你自己运行命令 | 模型这次没按工具格式回答，重试或换种说法；日志里会是 `tools=…→text` |
 | 连不上 muse.ai | 检查网络，或用 `MUSE_WEB_PROXY` 指定代理 |
+| macOS 上点 Chrome 图标没反应，或只弹出 Magpie 的窗口 | 0.7.4 起已修复：引擎改用带独立 bundle ID 的浏览器副本，不再顶替日常 Chrome 的 app 身份。升级后重启 Magpie 即可；`apps/` 里的旧副本会自动清理 |
 
 错误码（响应里的 `error.code`）：
 

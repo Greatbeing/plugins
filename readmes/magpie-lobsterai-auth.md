@@ -23,6 +23,7 @@
 ## 能做什么
 
 - **浏览器登录**：打开 LobsterAI 官方登录页，回调到本机临时端口，自动换取 access / refresh token。
+- **粘贴回调地址**：在服务器、Docker 或远程浏览器环境中 `127.0.0.1` 回调无法直达时，复制跳转后的回调 URL（或 `code`）粘贴到文本框即可完成登录。
 - **Token 兜底**：无法完成浏览器登录时，可以手动粘贴已有 Token。
 - **动态模型列表**：登录后读取账号可用的套餐模型，而不是写死一份静态列表。
 - **思考档位**：复刻 LobsterAI 的 `lobsterai_options` 请求字段；Kimi K3 按其固定契约发送。
@@ -81,6 +82,15 @@ magpie quota
 
 关闭浏览器或等待超过 5 分钟会结束本次登录。
 
+### 粘贴回调地址（适合服务器 / Docker / 远程浏览器）
+
+如果 Magpie 运行在服务器或 Docker 容器中，登录完成跳转 `http://127.0.0.1:<port>/auth/callback?...`
+时浏览器会提示无法连接。此时可选择 **LobsterAI 账号（粘贴回调地址）**：
+
+1. 在任意浏览器打开 Magpie 给出的登录链接并完成登录；
+2. 跳转后即使页面报无法访问，直接复制浏览器地址栏中的完整回调地址（或其中的 `code` 参数）；
+3. 粘贴到 Magpie 下方文本框提交，插件校验 `state` 后完成换取并保存 Token。
+
 ### Token 登录（高级）
 
 如果你已经有一组 LobsterAI Token，可以选择 **LobsterAI Token（高级）**，粘贴：
@@ -95,6 +105,9 @@ Refresh Token 有效，会先续期再保存。Token 过期时间从 JWT 的 `ex
 
 账号可用模型来自 `GET /api/models/available`，包括当前套餐里的 DeepSeek、Qwen、GLM、
 Kimi、MiniMax、Doubao 等真实模型。
+
+上下文窗口取该接口返回的 `contextWindowOptions` 最大值，没有时回退 `contextWindow`；
+数值由上游决定，可能调整，插件每次读取都会跟随。
 
 官方客户端的“快速”（`yd-fast`）和“旗舰”（`yd-ultra`）是服务端按会话解析的虚拟预设，
 不是可直接请求的模型。本插件不列出这两个 ID，避免未经解析就把虚拟 ID 发到
